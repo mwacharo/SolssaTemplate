@@ -181,7 +181,9 @@ class OrderBulkActionService
     {
         foreach ($orderIds as $orderId) {
             // Create or update assignment record for this order and rider
-            OrderAssignment::updateOrCreate(
+            // OrderAssignment::updateOrCreate(
+            OrderAssignment::create(
+
                 [
                     'order_id' => $orderId,
                     'user_id' => $riderId,
