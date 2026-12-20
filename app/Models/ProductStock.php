@@ -154,4 +154,38 @@ class ProductStock extends Model
             ->withProperties(['quantity' => $quantity])
             ->log("Marked {$quantity} stock as returned and added back to inventory");
     }
+
+
+
+    // public function reverseDeliveredStock(int $quantity): void
+    // {
+    //     if ($quantity <= 0) {
+    //         throw new \RuntimeException(
+    //             "Invalid stock reversal quantity."
+    //         );
+    //     }
+
+    //     if ($this->stock_delivered < $quantity) {
+    //         throw new \RuntimeException(
+    //             "Not enough delivered stock to reverse for product ID {$this->product_id}."
+    //         );
+    //     }
+
+    //     $this->decrement('stock_delivered', $quantity);
+    //     $this->increment('committed_stock', $quantity);
+    //     $this->increment('current_stock', $quantity);
+
+    //     activity()
+    //         ->performedOn($this)
+    //         ->withProperties([
+    //             'quantity' => $quantity,
+    //             'product_id' => $this->product_id,
+    //             'warehouse_id' => $this->warehouse_id,
+    //             'country_id' => $this->country_id,
+    //             'current_stock' => $this->current_stock,
+    //             'committed_stock' => $this->committed_stock,
+    //             'stock_delivered' => $this->stock_delivered,
+    //         ])
+    //         ->log("Reversed {$quantity} delivered stock and restored current and committed stock");
+    // }
 }

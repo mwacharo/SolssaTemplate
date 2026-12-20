@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\Order;
 use App\Models\OrderStatusTimestamp;
 use App\Models\Product;
 use App\Models\Scopes\CountryScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+
+use RuntimeException;
 
 class StockService
 {
@@ -156,6 +159,114 @@ class StockService
 
                     default => null,
                 };
+            }
+        });
+    }
+
+
+
+    /**
+     * Reverse stock adjustments when an order moves
+     * from Delivered back to In transit.
+     */
+    public function reverseDelivery(Order $order): void
+    {
+        DB::transaction(function () use ($order) {
+
+            $order->loadMissing('orderItems');
+
+            foreach ($order->orderItems as $item) {
+
+                $product = Product::withoutGlobalScope(CountryScope::class)
+                    ->where('id', $item->product_id)
+                    ->where('country_id', $order->country_id)
+                    ->where('vendor_id', $order->vendor_id)
+                    ->first();
+
+                if (!$product) {
+                    throw new RuntimeException(
+                        "Product ID {$item->product_id} not found "
+                            . "for order {$order->order_no}."
+                    );
+                }
+
+                $stock = $product->stocks()
+                    ->where('warehouse_id', $order->warehouse_id)
+                    ->where('country_id', $order->country_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$stock) {
+                    throw new RuntimeException(
+                        "Stock record not found for product "
+                            . "{$item->product_id} in order {$order->order_no}."
+                    );
+                }
+
+                $quantity = (int) $item->quantity;
+
+                if ($quantity <= 0) {
+                    throw new RuntimeException(
+                        "Invalid quantity for product {$item->product_id}."
+                    );
+                }
+
+                if ($stock->stock_delivered < $quantity) {
+                    throw new RuntimeException(
+                        "Insufficient delivered stock for product "
+                            . "{$item->product_id}."
+                    );
+                }
+
+                // Capture previous stock values
+                $previousStock = [
+                    'current_stock'   => $stock->current_stock,
+                    'committed_stock' => $stock->committed_stock,
+                    'stock_delivered' => $stock->stock_delivered,
+                ];
+
+                // Reverse stock adjustments
+                $stock->committed_stock += $quantity;
+                $stock->stock_delivered -= $quantity;
+
+                $stock->save();
+
+                // Capture updated stock values
+                $currentStock = [
+                    'current_stock'   => $stock->current_stock,
+                    'committed_stock' => $stock->committed_stock,
+                    'stock_delivered' => $stock->stock_delivered,
+                ];
+
+                // Record stock activity
+                activity()
+                    ->performedOn($stock)
+                    ->withProperties([
+                        'order_id'     => $order->id,
+                        'order_no'     => $order->order_no,
+                        'product_id'   => $item->product_id,
+                        'quantity'     => $quantity,
+                        'warehouse_id' => $order->warehouse_id,
+                        'country_id'   => $order->country_id,
+                        'previous'     => $previousStock,
+                        'current'      => $currentStock,
+                    ])
+                    ->log(
+                        "Reversed {$quantity} delivered stock "
+                            . "for order {$order->order_no}"
+                    );
+
+                Log::info('Delivery stock successfully reversed', [
+                    'order_id'     => $order->id,
+                    'order_no'     => $order->order_no,
+                    'product_id'   => $item->product_id,
+                    'quantity'     => $quantity,
+                    'warehouse_id' => $order->warehouse_id,
+                    'country_id'   => $order->country_id,
+                    'previous'     => $previousStock,
+                    'current'      => $currentStock,
+                    'user_id'      => auth()->id(),
+                ]);
             }
         });
     }

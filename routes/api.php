@@ -284,6 +284,15 @@ Route::prefix('v1')
         Route::post('/orders/send-in-transit', [ScanDispatchController::class, 'sendToInTransit']);
 
 
+        Route::get('/orders/reverse/search', [
+            ScanDispatchController::class,
+            'findDeliveredByTracking'
+        ])->name('orders.reverse.search');
+
+        // orders/bulk-reverse-delivery
+        Route::post('/orders/bulk-reverse-delivery', [ScanDispatchController::class, 'bulkReverseDelivery'])->name('orders.bulk-reverse-delivery');
+
+
 
         //  check order status of an order 
 

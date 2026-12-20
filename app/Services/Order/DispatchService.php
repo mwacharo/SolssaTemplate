@@ -16,6 +16,12 @@ use App\Jobs\AdvantaSmsJob;
 use App\Services\TemplateService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
+use RuntimeException;
+
+
+
+use App\Services\StockService;
+
 
 
 class DispatchService
@@ -472,5 +478,86 @@ class DispatchService
             'footer'  => $waybill?->footer    ?? '',
             'terms'   => $waybill?->terms     ?? '',
         ];
+    }
+
+    // bulkReverseDelivery
+
+
+    public function bulkReverseDelivery(array $orders): int
+    {
+        return DB::transaction(function () use ($orders) {
+
+            $deliveredStatusId = Status::where('name', 'Delivered')
+                ->value('id');
+
+            $inTransitStatusId = Status::where('name', 'In transit')
+                ->value('id');
+
+            if (!$deliveredStatusId || !$inTransitStatusId) {
+                throw new RuntimeException(
+                    'Required order statuses are not configured.'
+                );
+            }
+
+            $count = 0;
+
+            foreach (collect($orders)->sortBy('order_id') as $data) {
+
+                $order = Order::query()
+                    ->lockForUpdate()
+                    ->find($data['order_id']);
+
+                if (!$order) {
+                    throw new RuntimeException(
+                        "Order ID {$data['order_id']} not found."
+                    );
+                }
+
+                // Retrieve the latest status
+                $currentStatus = $order->statusTimestamps()
+                    ->latest('id')
+                    ->first();
+
+                // Only Delivered orders can be reversed
+                if (
+                    !$currentStatus ||
+                    (int) $currentStatus->status_id !== (int) $deliveredStatusId
+                ) {
+                    throw new RuntimeException(
+                        "Order {$order->order_no} is not Delivered."
+                    );
+                }
+
+                // Prevent reversal of remitted orders
+                if ($order->remittance_id) {
+                    throw new RuntimeException(
+                        "Order {$order->order_no} is assigned to a remittance."
+                    );
+                }
+
+                // Reverse stock adjustments
+                app(StockService::class)->reverseDelivery($order);
+
+                // Create a new status timestamp
+                $statusTimestamp = $order->statusTimestamps()->create([
+                    'status_id'    => $inTransitStatusId,
+                    'status_notes' => $data['status_notes'],
+                    'user_id'      => auth()->id(),
+                ]);
+
+                Log::info('Order delivery reversed', [
+                    'order_id'            => $order->id,
+                    'order_no'            => $order->order_no,
+                    'previous_status'     => 'Delivered',
+                    'new_status'          => 'In transit',
+                    'status_timestamp_id' => $statusTimestamp->id,
+                    'user_id'             => auth()->id(),
+                ]);
+
+                $count++;
+            }
+
+            return $count;
+        }, 3);
     }
 }

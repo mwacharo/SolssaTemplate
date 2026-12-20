@@ -81,6 +81,9 @@ class ScanDispatchController extends Controller
     }
 
 
+    // 
+
+
     // // orders dispatched or in transit
 
 
@@ -734,4 +737,99 @@ class ScanDispatchController extends Controller
 
         return $this->dispatchService->generateDispatchExcel($request->order_ids);
     }
+
+
+
+    public function findDeliveredByTracking(Request $request)
+    {
+        $request->validate([
+            'tracking_number' => ['required', 'string', 'max:255'],
+        ]);
+
+        $tracking = trim($request->input('tracking_number'));
+
+        $order = Order::with([
+            'vendor',
+            'customer',
+            'shippingAddress.city',
+            'shippingAddress.zone',
+            'assignments.user',
+            'latestStatus.status',
+        ])
+            ->where('order_no', $tracking)
+            ->first();
+
+        // Check whether the order exists
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => "No order found with tracking number: {$tracking}",
+            ], 404);
+        }
+
+        // Get current shipping status
+        $currentStatus = $order->latestStatus?->status?->name;
+
+        // Only Delivered orders can be reversed
+        if ($currentStatus !== 'Delivered') {
+            return response()->json([
+                'success' => false,
+                'message' => "Order {$tracking} cannot be reversed. "
+                    . "Only Delivered orders can be reversed. "
+                    . "Current status: " . ($currentStatus ?? 'Unknown'),
+                'current_status' => $currentStatus,
+                'required_status' => 'Delivered',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'order' => $this->formatOrder($order),
+        ]);
+    }
+
+// Bulk reverse delivery
+public function bulkReverseDelivery(Request $request)
+{
+    $validated = $request->validate([
+        'orders' => ['required', 'array', 'min:1'],
+        'orders.*.order_id' => [
+            'required', 'integer', 'distinct', 'exists:orders,id'
+        ],
+        'orders.*.status_notes' => [
+            'required', 'string', 'max:1000'
+        ],
+    ]);
+
+    $orders = $validated['orders'];
+
+    Log::info('Bulk reverse delivery request received', [
+        'order_ids' => array_column($orders, 'order_id'),
+        'user_id'   => auth()->id(),
+        'count'     => count($orders),
+    ]);
+
+    try {
+
+        $count = $this->dispatchService->bulkReverseDelivery($orders);
+
+        return response()->json([
+            'success' => true,
+            'message' => "{$count} order(s) reversed from Delivered to In transit.",
+            'count'   => $count,
+        ]);
+
+    } catch (\RuntimeException $e) {
+
+        Log::error('Bulk reverse delivery failed', [
+            'message'   => $e->getMessage(),
+            'order_ids' => array_column($orders, 'order_id'),
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], 422);
+    }
+}
 }
