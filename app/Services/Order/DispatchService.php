@@ -560,4 +560,317 @@ class DispatchService
             return $count;
         }, 3);
     }
+
+
+    // bulkUndispatch
+
+
+    public function bulkUndispatch(array $orders): array
+    {
+        $allowedStatusIds = Status::whereIn('name', [
+            'Awaiting Dispatch',
+            'Dispatched',
+            'In transit',
+        ])->pluck('id')
+            ->map(fn($id) => (int) $id)
+            ->all();
+
+        $undispatchedStatusId = Status::where('name', 'Undispatched')
+            ->value('id');
+
+        if (count($allowedStatusIds) !== 3 || !$undispatchedStatusId) {
+            throw new RuntimeException(
+                'Required order statuses are not configured.'
+            );
+        }
+
+        $undispatched = [];
+        $failed = [];
+
+        foreach (collect($orders)->sortBy('order_id') as $data) {
+
+            try {
+
+                $orderId = DB::transaction(function () use (
+                    $data,
+                    $allowedStatusIds,
+                    $undispatchedStatusId
+                ) {
+
+                    // Retrieve and lock the order.
+                    $order = Order::query()
+                        ->lockForUpdate()
+                        ->find($data['order_id']);
+
+                    if (!$order) {
+                        throw new RuntimeException(
+                            "Order ID {$data['order_id']} not found."
+                        );
+                    }
+
+                    // Retrieve the latest status.
+                    $currentStatus = $order->statusTimestamps()
+                        ->with('status')
+                        ->latest('id')
+                        ->first();
+
+                    // Validate current status.
+                    if (
+                        !$currentStatus ||
+                        !in_array(
+                            (int) $currentStatus->status_id,
+                            $allowedStatusIds,
+                            true
+                        )
+                    ) {
+                        throw new RuntimeException(
+                            "Order {$order->order_no} cannot be undispatched. "
+                                . "Current status: "
+                                . ($currentStatus?->status?->name ?? 'Unknown')
+                        );
+                    }
+
+                    // Prevent undispatching remitted orders.
+                    if ($order->remittance_id) {
+                        throw new RuntimeException(
+                            "Order {$order->order_no} is assigned to a remittance."
+                        );
+                    }
+
+                    // Validate reason and notes.
+                    $reason = trim($data['reason'] ?? '');
+                    $notes = trim($data['status_notes'] ?? '');
+
+                    if ($reason === '' || $notes === '') {
+                        throw new RuntimeException(
+                            "Undispatch reason and notes are required "
+                                . "for order {$order->order_no}."
+                        );
+                    }
+
+                    // Update optional recall date.
+                    if (!empty($data['recall_date'])) {
+                        $order->recall_date = $data['recall_date'];
+                    }
+
+                    // Update optional delivery date.
+                    if (!empty($data['delivery_date'])) {
+                        $order->delivery_date = $data['delivery_date'];
+                    }
+
+                    if ($order->isDirty()) {
+                        $order->save();
+                    }
+
+                    // Close existing delivery agent assignments.
+                    // Preserve call centre assignments and assignment history.
+                    $order->assignments()
+                        ->where('role', 'Delivery Agent')
+                        ->whereIn('status', ['assigned', 'active'])
+                        ->update([
+                            'status'     => 'cancelled',
+                            'updated_at' => now(),
+                        ]);
+
+                    // Combine reason and additional notes.
+                    $statusNotes = "{$reason}: {$notes}";
+
+                    // Create Undispatched status timestamp.
+                    // Inventory adjustments are automatically handled
+                    // by OrderStatusTimestampObserver.
+                    $statusTimestamp = $order->statusTimestamps()->create([
+                        'status_id'    => $undispatchedStatusId,
+                        'status_notes' => $statusNotes,
+                        'user_id'      => auth()->id(),
+                    ]);
+
+                    Log::info('Order undispatched successfully', [
+                        'order_id'            => $order->id,
+                        'order_no'            => $order->order_no,
+                        'previous_status'     => $currentStatus->status?->name,
+                        'new_status'          => 'Undispatched',
+                        'reason'              => $reason,
+                        'status_notes'        => $notes,
+                        'recall_date'         => $order->recall_date,
+                        'delivery_date'       => $order->delivery_date,
+                        'status_timestamp_id' => $statusTimestamp->id,
+                        'user_id'             => auth()->id(),
+                    ]);
+
+                    return $order->id;
+                }, 3);
+
+                $undispatched[] = $orderId;
+            } catch (\RuntimeException $e) {
+
+                $failed[] = [
+                    'order_id' => $data['order_id'],
+                    'message'  => $e->getMessage(),
+                ];
+
+                Log::warning('Order undispatch failed', [
+                    'order_id' => $data['order_id'],
+                    'message'  => $e->getMessage(),
+                    'user_id'  => auth()->id(),
+                ]);
+            }
+        }
+
+        return [
+            'undispatched' => $undispatched,
+            'failed'       => $failed,
+        ];
+    }
+
+    // bulk return
+
+
+    // ======================================================
+    // BULK RETURN
+    // ======================================================
+
+    public function bulkReturn(array $orders): array
+    {
+        // Eligible return statuses.
+        $allowedStatuses = [
+            'awaiting return',
+            'return received',
+            'in transit',
+        ];
+
+        // Retrieve Returned status ID.
+        $returnedStatusId = Status::where('name', 'Returned')
+            ->value('id');
+
+        // Only ensure the destination status exists.
+        if (!$returnedStatusId) {
+            throw new RuntimeException(
+                'Required order status "Returned" is not configured.'
+            );
+        }
+
+        $returned = [];
+        $failed = [];
+
+        foreach (collect($orders)->sortBy('order_id') as $data) {
+
+            try {
+
+                $orderId = DB::transaction(function () use (
+                    $data,
+                    $allowedStatuses,
+                    $returnedStatusId
+                ) {
+
+                    // Retrieve and lock the order.
+                    $order = Order::query()
+                        ->lockForUpdate()
+                        ->find($data['order_id']);
+
+                    if (!$order) {
+                        throw new RuntimeException(
+                            "Order ID {$data['order_id']} not found."
+                        );
+                    }
+
+                    // Retrieve the latest order status.
+                    $currentStatus = $order->statusTimestamps()
+                        ->with('status')
+                        ->latest('id')
+                        ->first();
+
+                    // Retrieve and normalize the current status name.
+                    $currentStatusName = strtolower(
+                        trim($currentStatus?->status?->name ?? '')
+                    );
+
+                    // Validate current status by name instead of ID.
+                    if (!in_array(
+                        $currentStatusName,
+                        $allowedStatuses,
+                        true
+                    )) {
+                        throw new RuntimeException(
+                            "Order {$order->order_no} cannot be returned. "
+                                . "Current status: "
+                                . ($currentStatus?->status?->name ?? 'Unknown')
+                        );
+                    }
+
+                    // Prevent returning orders assigned to remittance.
+                    if ($order->remittance_id) {
+                        throw new RuntimeException(
+                            "Order {$order->order_no} is assigned to a remittance."
+                        );
+                    }
+
+                    // Validate return notes.
+                    $notes = trim($data['status_notes'] ?? '');
+
+                    if ($notes === '') {
+                        throw new RuntimeException(
+                            "Return notes are required for order "
+                                . "{$order->order_no}."
+                        );
+                    }
+
+                    if (mb_strlen($notes) > 1000) {
+                        throw new RuntimeException(
+                            'Return notes cannot exceed 1000 characters.'
+                        );
+                    }
+
+                    // Close existing delivery agent assignments.
+                    // Preserve call centre assignments and assignment history.
+                    $order->assignments()
+                        ->where('role', 'Delivery Agent')
+                        ->whereIn('status', ['assigned', 'active'])
+                        ->update([
+                            'status'     => 'cancelled',
+                            'updated_at' => now(),
+                        ]);
+
+                    // Create Returned status timestamp.
+                    // Inventory adjustments are automatically handled
+                    // by OrderStatusTimestampObserver.
+                    $statusTimestamp = $order->statusTimestamps()->create([
+                        'status_id'    => $returnedStatusId,
+                        'status_notes' => $notes,
+                        'user_id'      => auth()->id(),
+                    ]);
+
+                    Log::info('Order marked as returned successfully', [
+                        'order_id'            => $order->id,
+                        'order_no'            => $order->order_no,
+                        'previous_status'     => $currentStatus->status?->name,
+                        'new_status'          => 'Returned',
+                        'status_notes'        => $notes,
+                        'status_timestamp_id' => $statusTimestamp->id,
+                        'user_id'             => auth()->id(),
+                    ]);
+
+                    return $order->id;
+                }, 3);
+
+                $returned[] = $orderId;
+            } catch (\RuntimeException $e) {
+
+                $failed[] = [
+                    'order_id' => $data['order_id'],
+                    'message'  => $e->getMessage(),
+                ];
+
+                Log::warning('Order return failed', [
+                    'order_id' => $data['order_id'],
+                    'message'  => $e->getMessage(),
+                    'user_id'  => auth()->id(),
+                ]);
+            }
+        }
+
+        return [
+            'returned' => $returned,
+            'failed'   => $failed,
+        ];
+    }
 }

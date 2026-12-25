@@ -278,8 +278,37 @@ Route::prefix('v1')
 
         Route::get('/orders/by-tracking/{tracking}', [ScanDispatchController::class, 'findByTracking']);
 
-
+        // find orders to undispatch 
+        Route::get(
+            '/orders/undispatch/{tracking}',
+            [ScanDispatchController::class, 'findUndispatchable']
+        )->name('orders.undispatch.search');
         // send order to in transit
+
+
+        // bulk undispatch
+
+
+
+        // Process bulk undispatch
+        Route::post(
+            '/orders/bulk-undispatch',
+            [ScanDispatchController::class, 'bulkUndispatch']
+        )->name('orders.bulk-undispatch');
+
+        // find order to bulk return
+
+       // Find an eligible order for return
+Route::get(
+    '/orders/bulk-return/search',
+    [ScanDispatchController::class, 'findBulkReturnable']
+)->name('orders.bulk-return.search');
+
+        // bulk return
+        Route::post(
+            '/orders/bulk-return',
+            [ScanDispatchController::class, 'bulkReturn']
+        )->name('orders.bulk-return');
 
         Route::post('/orders/send-in-transit', [ScanDispatchController::class, 'sendToInTransit']);
 

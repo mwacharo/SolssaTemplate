@@ -20,6 +20,9 @@ use App\Services\MessageTemplateService;
 use App\Services\Order\DispatchService;
 
 
+use Illuminate\Validation\Rule;
+
+
 // 
 // TODO: Verify this class exists at app/Services/Order/DispatchService.php
 
@@ -80,6 +83,111 @@ class ScanDispatchController extends Controller
         ]);
     }
 
+
+    // find order Only orders with Awaiting Dispatch, Dispatched or In transit status can be undispatched.
+
+
+    public function findUndispatchable(string $tracking)
+    {
+        $tracking = trim($tracking);
+
+        $order = Order::with([
+            'vendor',
+            'customer',
+            'shippingAddress.city',
+            'shippingAddress.zone',
+            'assignments.user',
+            'latestStatus.status',
+        ])
+            ->where('order_no', $tracking)
+            ->first();
+
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => "No order found with tracking number: {$tracking}",
+            ], 404);
+        }
+
+        $allowedStatuses = [
+            'Awaiting Dispatch',
+            'Dispatched',
+            'In transit',
+        ];
+
+        $currentStatus = $order->latestStatus?->status?->name;
+
+        // Validate current order status
+        if (! in_array($currentStatus, $allowedStatuses, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => "Order {$tracking} cannot be undispatched. Current status: "
+                    . ($currentStatus ?? 'Unknown'),
+                'current_status' => $currentStatus,
+                'allowed_statuses' => $allowedStatuses,
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->formatOrder($order),
+        ]);
+    }
+
+
+    // findBulkReturnable
+
+
+    public function findBulkReturnable(Request $request)
+    {
+        $validated = $request->validate([
+            'tracking_no' => ['required', 'string', 'max:255'],
+        ]);
+
+        $tracking = trim($validated['tracking_no']);
+
+        $order = Order::with([
+            'vendor',
+            'customer',
+            'shippingAddress.city',
+            'shippingAddress.zone',
+            'assignments.user',
+            'latestStatus.status',
+        ])
+            ->where('order_no', $tracking)
+            ->first();
+
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => "No order found with tracking number: {$tracking}",
+            ], 404);
+        }
+
+        // Only allow eligible return statuses
+        $allowedStatuses = [
+            'Awaiting Return',
+            'Return Received',
+            'In transit',
+        ];
+
+        $currentStatus = $order->latestStatus?->status?->name;
+
+        if (! in_array($currentStatus, $allowedStatuses, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => "Order {$tracking} cannot be returned. Current status: "
+                    . ($currentStatus ?? 'Unknown'),
+                'current_status' => $currentStatus,
+                'allowed_statuses' => $allowedStatuses,
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->formatOrder($order),
+        ]);
+    }
 
     // 
 
@@ -788,48 +896,227 @@ class ScanDispatchController extends Controller
         ]);
     }
 
-// Bulk reverse delivery
-public function bulkReverseDelivery(Request $request)
-{
-    $validated = $request->validate([
-        'orders' => ['required', 'array', 'min:1'],
-        'orders.*.order_id' => [
-            'required', 'integer', 'distinct', 'exists:orders,id'
-        ],
-        'orders.*.status_notes' => [
-            'required', 'string', 'max:1000'
-        ],
-    ]);
-
-    $orders = $validated['orders'];
-
-    Log::info('Bulk reverse delivery request received', [
-        'order_ids' => array_column($orders, 'order_id'),
-        'user_id'   => auth()->id(),
-        'count'     => count($orders),
-    ]);
-
-    try {
-
-        $count = $this->dispatchService->bulkReverseDelivery($orders);
-
-        return response()->json([
-            'success' => true,
-            'message' => "{$count} order(s) reversed from Delivered to In transit.",
-            'count'   => $count,
+    // Bulk reverse delivery
+    public function bulkReverseDelivery(Request $request)
+    {
+        $validated = $request->validate([
+            'orders' => ['required', 'array', 'min:1'],
+            'orders.*.order_id' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:orders,id'
+            ],
+            'orders.*.status_notes' => [
+                'required',
+                'string',
+                'max:1000'
+            ],
         ]);
 
-    } catch (\RuntimeException $e) {
+        $orders = $validated['orders'];
 
-        Log::error('Bulk reverse delivery failed', [
-            'message'   => $e->getMessage(),
+        Log::info('Bulk reverse delivery request received', [
             'order_ids' => array_column($orders, 'order_id'),
+            'user_id'   => auth()->id(),
+            'count'     => count($orders),
         ]);
 
-        return response()->json([
-            'success' => false,
-            'message' => $e->getMessage(),
-        ], 422);
+        try {
+
+            $count = $this->dispatchService->bulkReverseDelivery($orders);
+
+            return response()->json([
+                'success' => true,
+                'message' => "{$count} order(s) reversed from Delivered to In transit.",
+                'count'   => $count,
+            ]);
+        } catch (\RuntimeException $e) {
+
+            Log::error('Bulk reverse delivery failed', [
+                'message'   => $e->getMessage(),
+                'order_ids' => array_column($orders, 'order_id'),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
-}
+
+
+    // Bulk undispatch orders
+    public function bulkUndispatch(Request $request)
+    {
+        $validated = $request->validate([
+            'orders' => ['required', 'array', 'min:1'],
+
+            'orders.*.order_id' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:orders,id',
+            ],
+
+            'orders.*.reason' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::in([
+                    'Customer travelled',
+                    'Customer unreachable',
+                    'Customer cancelled',
+                    'Customer will call back',
+                    'Customer unavailable',
+                    'Incorrect delivery location',
+                    'Delivery postponed',
+                    'Incorrect dispatch',
+                    'Operational challenges',
+                    'Other',
+                ]),
+            ],
+
+            'orders.*.status_notes' => [
+                'required',
+                'string',
+                'max:1000',
+            ],
+
+            'orders.*.recall_date' => [
+                'nullable',
+                'date_format:Y-m-d',
+                'after_or_equal:today',
+            ],
+
+            'orders.*.delivery_date' => [
+                'nullable',
+                'date_format:Y-m-d',
+                'after_or_equal:today',
+            ],
+        ]);
+
+        $orders = $validated['orders'];
+
+        Log::info('Bulk undispatch request received', [
+            'order_ids' => array_column($orders, 'order_id'),
+            'user_id'   => auth()->id(),
+            'count'     => count($orders),
+        ]);
+
+        try {
+
+            $result = $this->dispatchService->bulkUndispatch($orders);
+
+            $undispatched = $result['undispatched'];
+            $failed = $result['failed'];
+
+            $count = count($undispatched);
+
+            return response()->json([
+                'success'      => $count > 0,
+                'message'      => "{$count} order(s) undispatched successfully.",
+                'count'        => $count,
+                'undispatched' => $undispatched,
+                'failed'       => $failed,
+            ]);
+        } catch (\RuntimeException $e) {
+
+            Log::error('Bulk undispatch failed', [
+                'message'   => $e->getMessage(),
+                'order_ids' => array_column($orders, 'order_id'),
+                'user_id'   => auth()->id(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+
+
+
+    public function bulkReturn(Request $request)
+    {
+        $validated = $request->validate([
+            'orders' => [
+                'required',
+                'array',
+                'min:1',
+                'max:100',
+            ],
+
+            'orders.*.order_id' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:orders,id',
+            ],
+
+            'orders.*.status_notes' => [
+                'required',
+                'string',
+                'max:1000',
+            ],
+        ]);
+
+        $orders = $validated['orders'];
+
+        Log::info('Bulk return request received', [
+            'order_ids' => array_column($orders, 'order_id'),
+            'user_id'   => auth()->id(),
+            'count'     => count($orders),
+        ]);
+
+        try {
+
+            $result = $this->dispatchService->bulkReturn($orders);
+
+            $returned = $result['returned'];
+            $failed = $result['failed'];
+
+            $count = count($returned);
+            $failedCount = count($failed);
+
+            Log::info('Bulk return completed', [
+                'returned_count' => $count,
+                'failed_count'   => $failedCount,
+                'user_id'        => auth()->id(),
+            ]);
+
+            return response()->json([
+                'success' => $count > 0,
+
+                'message' => $count > 0
+                    ? "{$count} order(s) returned successfully."
+                    : 'No orders were returned successfully.',
+
+                'count' => $count,
+
+                'failed_count' => $failedCount,
+
+                'successful_orders' => array_map(
+                    fn($id) => ['order_id' => $id],
+                    $returned
+                ),
+
+                'failed_orders' => $failed,
+
+            ], $count > 0 ? 200 : 422);
+        } catch (\RuntimeException $e) {
+
+            Log::error('Bulk return failed', [
+                'message'   => $e->getMessage(),
+                'order_ids' => array_column($orders, 'order_id'),
+                'user_id'   => auth()->id(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
 }

@@ -98,24 +98,7 @@
                             Reschedule orders
                         </button>
 
-                        <button
-                            class="flex items-center gap-2 px-4 py-2 bg-teal-500 hover:bg-teal-600 text-white text-sm font-medium rounded-lg transition-colors"
-                        >
-                            <svg
-                                class="w-4 h-4"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"
-                                />
-                            </svg>
-                            Undispatch Orders
-                        </button>
+                       
 
                         <button
                             class="flex items-center gap-2 px-4 py-2 bg-green-500 hover:bg-green-600 text-white text-sm font-medium rounded-lg transition-colors"
@@ -155,24 +138,69 @@
                             Affect Deliveryman
                         </button> -->
 
-                        <!-- add Delivered to In Transit -->
-
+                        <!-- Undispatch Orders -->
                         <button
-                            @click="openReverseDialog"
-                            class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg flex items-center gap-2"
+                            @click="openUndispatchDialog"
+                            class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium rounded-lg flex items-center gap-2 transition-colors duration-200 shadow-sm"
                         >
                             <svg
-                                class="w-4 h-4"
+                                class="w-5 h-5"
                                 fill="none"
                                 stroke="currentColor"
                                 viewBox="0 0 24 24"
+                                stroke-width="1.8"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
                             >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M9 14L4 9m0 0l5-5M4 9h11a5 5 0 010 10h-2"
-                                />
+                                <path d="M1 3h15v13H1z" />
+                                <path d="M16 8h4l3 3v5h-7" />
+                                <circle cx="5.5" cy="18.5" r="2.5" />
+                                <circle cx="18.5" cy="18.5" r="2.5" />
+                            </svg>
+
+                            Undispatch Orders
+                        </button>
+
+                        <!-- Bulk Return -->
+                        <button
+                            @click="openReturnDialog"
+                            class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium rounded-lg flex items-center gap-2 transition-colors duration-200 shadow-sm"
+                        >
+                            <svg
+                                class="w-5 h-5"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                                stroke-width="1.8"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path d="M12 22 3 17V7l9-5 9 5v5" />
+                                <path d="m3 7 9 5 9-5" />
+                                <path d="M12 22V12" />
+                                <path d="m7.5 4.5 9 5" />
+                                <path d="M16 18h6" />
+                            </svg>
+
+                            Bulk Return
+                        </button>
+
+                        <!-- Reverse Delivery -->
+                        <button
+                            @click="openReverseDialog"
+                            class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium rounded-lg flex items-center gap-2 transition-colors duration-200 shadow-sm"
+                        >
+                            <svg
+                                class="w-5 h-5"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                                stroke-width="1.8"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path d="M3 12a9 9 0 1 1 9 9" />
+                                <path d="M3 4v8h8" />
                             </svg>
 
                             Reverse Delivery
@@ -1113,7 +1141,6 @@
                                 <ul
                                     class="mt-2 text-sm text-blue-700 list-disc pl-5 space-y-1"
                                 >
-                                    <li>Current quantity will be increased.</li>
                                     <li>Committed stock will be increased.</li>
                                     <li>Delivered stock will be reduced.</li>
                                     <!-- <li>
@@ -1161,6 +1188,1140 @@
                 </div>
             </Transition>
         </Teleport>
+
+        <!-- Undispatch Orders Dialog -->
+        <Teleport to="body">
+            <Transition>
+                <div
+                    v-if="showUndispatchDialog"
+                    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                >
+                    <div
+                        class="bg-white rounded-xl shadow-xl w-full max-w-7xl max-h-[90vh] flex flex-col overflow-hidden"
+                    >
+                        <!-- Header -->
+                        <div
+                            class="px-6 py-4 border-b border-gray-200 flex items-center justify-between"
+                        >
+                            <div>
+                                <h2 class="text-lg font-bold text-gray-800">
+                                    Undispatch Orders
+                                </h2>
+
+                                <p class="text-sm text-gray-500 mt-1">
+                                    Stop active deliveries and arrange customer
+                                    follow-up.
+                                </p>
+                            </div>
+
+                            <button
+                                @click="closeUndispatchDialog"
+                                :disabled="undispatching || undispatchScanning"
+                                class="text-gray-500 hover:text-red-600 text-2xl"
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        <!-- Body -->
+                        <div
+                            class="flex-1 min-h-0 overflow-y-auto p-6 space-y-5"
+                        >
+                            <!-- Warning -->
+                            <div
+                                class="bg-yellow-50 border border-yellow-200 rounded-lg p-4"
+                            >
+                                <h3
+                                    class="text-sm font-semibold text-yellow-800"
+                                >
+                                    Undispatch Notice
+                                </h3>
+
+                                <p class="text-sm text-yellow-700 mt-1">
+                                    Only orders with Awaiting Dispatch,
+                                    Dispatched or In transit status can be
+                                    undispatched. Every order must have a reason
+                                    and status notes. Recall and new delivery
+                                    dates are optional.
+                                </p>
+                            </div>
+
+                            <!-- Status Transition -->
+                            <div class="flex flex-wrap items-center gap-3">
+                                <span
+                                    v-for="status in eligibleUndispatchStatuses"
+                                    :key="status"
+                                    class="px-3 py-2 bg-blue-100 text-blue-700 rounded-lg text-sm font-semibold"
+                                >
+                                    {{ status }}
+                                </span>
+
+                                <span class="text-gray-500">&rarr;</span>
+
+                                <span
+                                    class="px-4 py-2 bg-orange-100 text-orange-700 rounded-lg text-sm font-semibold"
+                                >
+                                    Undispatched
+                                </span>
+                            </div>
+
+                            <!-- Scan Mode -->
+                            <div class="flex flex-wrap gap-2">
+                                <button
+                                    v-for="mode in [
+                                        {
+                                            value: 'one',
+                                            label: 'Scan One by One',
+                                        },
+                                        { value: 'bulk', label: 'Bulk Input' },
+                                    ]"
+                                    :key="mode.value"
+                                    @click="undispatchScanMode = mode.value"
+                                    :disabled="
+                                        undispatchScanning || undispatching
+                                    "
+                                    :class="[
+                                        'px-4 py-1.5 rounded-full text-sm font-medium border',
+                                        undispatchScanMode === mode.value
+                                            ? 'bg-orange-100 border-orange-400 text-orange-700'
+                                            : 'bg-white border-gray-300 text-gray-600',
+                                    ]"
+                                >
+                                    {{ mode.label }}
+                                </button>
+                            </div>
+
+                            <!-- Search Orders -->
+                            <div>
+                                <label
+                                    class="block text-sm font-semibold text-orange-600 mb-2"
+                                >
+                                    SEARCH ORDERS BY TRACKING NUMBER
+                                </label>
+
+                                <div
+                                    v-if="undispatchScanMode === 'one'"
+                                    class="flex gap-2"
+                                >
+                                    <input
+                                        v-model="undispatchScanInput"
+                                        @keyup.enter="scanUndispatchOrder"
+                                        :disabled="
+                                            undispatchScanning || undispatching
+                                        "
+                                        type="text"
+                                        placeholder="Scan or enter tracking number..."
+                                        class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                                    />
+
+                                    <button
+                                        @click="scanUndispatchOrder"
+                                        :disabled="
+                                            undispatchScanning || undispatching
+                                        "
+                                        class="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg disabled:opacity-50"
+                                    >
+                                        Add
+                                    </button>
+                                </div>
+
+                                <div v-else>
+                                    <textarea
+                                        v-model="undispatchBulkInput"
+                                        :disabled="
+                                            undispatchScanning || undispatching
+                                        "
+                                        rows="4"
+                                        placeholder="Enter tracking numbers separated by commas or new lines..."
+                                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none"
+                                    ></textarea>
+
+                                    <button
+                                        @click="processUndispatchBulkInput"
+                                        :disabled="
+                                            undispatchScanning || undispatching
+                                        "
+                                        class="mt-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm disabled:opacity-50"
+                                    >
+                                        {{
+                                            undispatchScanning
+                                                ? "Processing..."
+                                                : "Process"
+                                        }}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Common Undispatch Details -->
+                            <div
+                                class="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3"
+                            >
+                                <h3 class="text-sm font-semibold text-gray-700">
+                                    COMMON UNDISPATCH DETAILS (OPTIONAL)
+                                </h3>
+
+                                <div
+                                    class="grid grid-cols-1 md:grid-cols-3 gap-3"
+                                >
+                                    <div>
+                                        <label
+                                            class="block text-xs font-semibold text-gray-600 mb-1"
+                                        >
+                                            Undispatch Reason
+                                        </label>
+
+                                        <select
+                                            v-model="commonUndispatchReason"
+                                            :disabled="
+                                                undispatching ||
+                                                undispatchScanning
+                                            "
+                                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                                        >
+                                            <option value="">
+                                                Select reason
+                                            </option>
+
+                                            <option
+                                                v-for="reason in undispatchReasons"
+                                                :key="reason"
+                                                :value="reason"
+                                            >
+                                                {{ reason }}
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label
+                                            class="block text-xs font-semibold text-gray-600 mb-1"
+                                        >
+                                            Recall Date (Optional)
+                                        </label>
+
+                                        <input
+                                            v-model="commonRecallDate"
+                                            :min="today"
+                                            :disabled="
+                                                undispatching ||
+                                                undispatchScanning
+                                            "
+                                            type="date"
+                                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label
+                                            class="block text-xs font-semibold text-gray-600 mb-1"
+                                        >
+                                            New Delivery Date (Optional)
+                                        </label>
+
+                                        <input
+                                            v-model="commonDeliveryDate"
+                                            :min="today"
+                                            :disabled="
+                                                undispatching ||
+                                                undispatchScanning
+                                            "
+                                            type="date"
+                                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                                        />
+                                    </div>
+                                </div>
+
+                                <textarea
+                                    v-model="commonUndispatchNotes"
+                                    :disabled="
+                                        undispatching || undispatchScanning
+                                    "
+                                    rows="2"
+                                    maxlength="1000"
+                                    placeholder="Enter common status notes..."
+                                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none"
+                                ></textarea>
+
+                                <button
+                                    @click="applyCommonUndispatchDetails"
+                                    :disabled="
+                                        !undispatchOrdersList.length ||
+                                        undispatching ||
+                                        undispatchScanning
+                                    "
+                                    class="px-4 py-2 bg-gray-700 hover:bg-gray-800 text-white rounded-lg text-sm disabled:opacity-50"
+                                >
+                                    Apply to All Orders
+                                </button>
+                            </div>
+
+                            <!-- Summary -->
+                            <div class="flex justify-between items-center">
+                                <span
+                                    class="text-sm font-semibold text-gray-700"
+                                >
+                                    Selected Orders:
+                                    {{ undispatchOrdersList.length }}
+                                </span>
+
+                                <span
+                                    v-if="missingUndispatchDetails > 0"
+                                    class="text-sm text-red-600"
+                                >
+                                    {{ missingUndispatchDetails }} orders
+                                    missing required details
+                                </span>
+                            </div>
+
+                            <!-- Orders Table -->
+                            <div
+                                class="border border-gray-200 rounded-lg overflow-x-auto"
+                            >
+                                <table class="w-full min-w-[1600px]">
+                                    <thead class="bg-blue-600 text-white">
+                                        <tr>
+                                            <th
+                                                v-for="heading in [
+                                                    'ORDER NO',
+                                                    'SELLER',
+                                                    'CUSTOMER',
+                                                    'DELIVERY AGENT',
+                                                    'CURRENT STATUS',
+                                                    'TOTAL PRICE',
+                                                    'UNDISPATCH REASON *',
+                                                    'STATUS NOTES *',
+                                                    'RECALL DATE',
+                                                    'NEW DELIVERY DATE',
+                                                    'ACTIONS',
+                                                ]"
+                                                :key="heading"
+                                                class="px-3 py-3 text-left text-xs font-semibold"
+                                            >
+                                                {{ heading }}
+                                            </th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        <!-- Empty State -->
+                                        <tr v-if="!undispatchOrdersList.length">
+                                            <td
+                                                colspan="11"
+                                                class="px-4 py-8 text-center text-gray-400 text-sm"
+                                            >
+                                                No orders selected for
+                                                undispatch
+                                            </td>
+                                        </tr>
+
+                                        <!-- Orders -->
+                                        <tr
+                                            v-for="(
+                                                order, index
+                                            ) in undispatchOrdersList"
+                                            :key="order.id"
+                                            class="border-t border-gray-100 hover:bg-gray-50"
+                                        >
+                                            <td
+                                                class="px-3 py-2 text-sm font-mono"
+                                            >
+                                                {{ order.order_no }}
+
+                                                <div
+                                                    class="text-xs text-gray-500"
+                                                >
+                                                    {{
+                                                        order.tracking_no || ""
+                                                    }}
+                                                </div>
+                                            </td>
+
+                                            <td class="px-3 py-2 text-sm">
+                                                {{
+                                                    order.vendor?.name || "N/A"
+                                                }}
+                                            </td>
+
+                                            <td class="px-3 py-2 text-sm">
+                                                {{
+                                                    order.customer?.full_name ||
+                                                    "N/A"
+                                                }}
+
+                                                <div
+                                                    class="text-xs text-gray-500"
+                                                >
+                                                    {{ order.customer?.phone }}
+                                                </div>
+                                            </td>
+
+                                            <!-- Latest Delivery Agent -->
+                                            <td class="px-3 py-2 text-sm">
+                                                {{
+                                                    getLatestDeliveryAgent(
+                                                        order,
+                                                    )?.name || "Unassigned"
+                                                }}
+
+                                                <div
+                                                    class="text-xs text-gray-500"
+                                                >
+                                                    {{
+                                                        getLatestDeliveryAgent(
+                                                            order,
+                                                        )?.phone_number
+                                                    }}
+                                                </div>
+                                            </td>
+
+                                            <!-- Current Status -->
+                                            <td class="px-3 py-2">
+                                                <span
+                                                    class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs whitespace-nowrap"
+                                                >
+                                                    {{
+                                                        getUndispatchOrderStatus(
+                                                            order,
+                                                        )
+                                                    }}
+                                                </span>
+                                            </td>
+
+                                            <td
+                                                class="px-3 py-2 text-sm whitespace-nowrap"
+                                            >
+                                                {{ order.currency || "KSH" }}
+                                                {{ order.total_price }}
+                                            </td>
+
+                                            <!-- Mandatory Reason -->
+                                            <td class="px-3 py-2 min-w-[210px]">
+                                                <select
+                                                    v-model="
+                                                        order.undispatch_reason
+                                                    "
+                                                    :disabled="
+                                                        undispatching ||
+                                                        undispatchScanning
+                                                    "
+                                                    :class="[
+                                                        'w-full border rounded-lg px-2 py-2 text-sm',
+                                                        !order.undispatch_reason
+                                                            ? 'border-red-300 bg-red-50'
+                                                            : 'border-gray-300 bg-white',
+                                                    ]"
+                                                >
+                                                    <option value="">
+                                                        Select reason
+                                                    </option>
+
+                                                    <option
+                                                        v-for="reason in undispatchReasons"
+                                                        :key="reason"
+                                                        :value="reason"
+                                                    >
+                                                        {{ reason }}
+                                                    </option>
+                                                </select>
+                                            </td>
+
+                                            <!-- Mandatory Status Notes -->
+                                            <td class="px-3 py-2 min-w-[250px]">
+                                                <textarea
+                                                    v-model="order.status_notes"
+                                                    :disabled="
+                                                        undispatching ||
+                                                        undispatchScanning
+                                                    "
+                                                    rows="2"
+                                                    maxlength="1000"
+                                                    placeholder="Explain why the order is being undispatched..."
+                                                    :class="[
+                                                        'w-full border rounded-lg px-3 py-2 text-sm resize-none',
+                                                        !order.status_notes?.trim()
+                                                            ? 'border-red-300 bg-red-50'
+                                                            : 'border-gray-300 bg-white',
+                                                    ]"
+                                                ></textarea>
+                                            </td>
+
+                                            <!-- Optional Recall Date -->
+                                            <td class="px-3 py-2 min-w-[155px]">
+                                                <input
+                                                    v-model="
+                                                        order.new_recall_date
+                                                    "
+                                                    :min="today"
+                                                    :disabled="
+                                                        undispatching ||
+                                                        undispatchScanning
+                                                    "
+                                                    type="date"
+                                                    class="w-full border border-gray-300 rounded-lg px-2 py-2 text-sm"
+                                                />
+                                            </td>
+
+                                            <!-- Optional Delivery Date -->
+                                            <td class="px-3 py-2 min-w-[155px]">
+                                                <input
+                                                    v-model="
+                                                        order.new_delivery_date
+                                                    "
+                                                    :min="today"
+                                                    :disabled="
+                                                        undispatching ||
+                                                        undispatchScanning
+                                                    "
+                                                    type="date"
+                                                    class="w-full border border-gray-300 rounded-lg px-2 py-2 text-sm"
+                                                />
+
+                                                <div
+                                                    class="text-xs text-gray-500 mt-1"
+                                                >
+                                                    Previous:
+                                                    {{
+                                                        order.delivery_date?.split(
+                                                            "T",
+                                                        )[0] || "N/A"
+                                                    }}
+                                                </div>
+                                            </td>
+
+                                            <!-- Remove Order -->
+                                            <td class="px-3 py-2">
+                                                <button
+                                                    @click="
+                                                        removeUndispatchOrder(
+                                                            index,
+                                                        )
+                                                    "
+                                                    :disabled="
+                                                        undispatching ||
+                                                        undispatchScanning
+                                                    "
+                                                    class="px-2 py-1 text-red-600 hover:bg-red-50 rounded text-sm"
+                                                >
+                                                    Remove
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Errors -->
+                            <div
+                                v-if="undispatchScanError"
+                                class="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-4 py-3 whitespace-pre-line"
+                            >
+                                {{ undispatchScanError }}
+                            </div>
+
+                            <!-- Inventory Notice -->
+                            <div
+                                class="bg-blue-50 border border-blue-200 rounded-lg p-4"
+                            >
+                                <h3 class="text-sm font-semibold text-blue-800">
+                                    Inventory Adjustments
+                                </h3>
+
+                                <ul
+                                    class="mt-2 text-sm text-blue-700 list-disc pl-5 space-y-1"
+                                >
+                                    <li>
+                                        Current stock increases upon eligible
+                                        stock release.
+                                    </li>
+                                    <li>Committed stock will be reduced.</li>
+                                    <li>Delivered stock remains unchanged.</li>
+                                    <li>
+                                        Stock must be physically available
+                                        before release.
+                                    </li>
+                                    <li>
+                                        Non-warehousing merchants will not have
+                                        stock adjustments.
+                                    </li>
+                                    <li>
+                                        The active delivery assignment will be
+                                        closed.
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <!-- Follow-up Notice -->
+                            <div
+                                class="bg-green-50 border border-green-200 rounded-lg p-4"
+                            >
+                                <h3
+                                    class="text-sm font-semibold text-green-800"
+                                >
+                                    Customer Follow-up
+                                </h3>
+
+                                <ul
+                                    class="mt-2 text-sm text-green-700 list-disc pl-5 space-y-1"
+                                >
+                                    <li>
+                                        Recall date indicates when the customer
+                                        should be contacted again.
+                                    </li>
+                                    <li>
+                                        Delivery date indicates the next
+                                        proposed delivery date.
+                                    </li>
+                                    <li>Both dates are optional.</li>
+                                    <li>
+                                        Orders remain Undispatched until
+                                        processed again.
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Footer -->
+                        <div
+                            class="px-6 py-4 border-t border-gray-200 flex justify-end gap-3"
+                        >
+                            <button
+                                @click="closeUndispatchDialog"
+                                :disabled="undispatching || undispatchScanning"
+                                class="px-6 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm rounded-lg"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                @click="undispatchOrders"
+                                :disabled="
+                                    !undispatchOrdersList.length ||
+                                    missingUndispatchDetails > 0 ||
+                                    undispatchScanning ||
+                                    undispatching
+                                "
+                                class="px-6 py-2 bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg flex items-center gap-2"
+                            >
+                                <span
+                                    v-if="undispatching"
+                                    class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"
+                                ></span>
+
+                                {{
+                                    undispatching
+                                        ? "Undispatching Orders..."
+                                        : `Undispatch Orders (${undispatchOrdersList.length})`
+                                }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </Transition>
+        </Teleport>
+
+        <!-- Bulk Return Orders Dialog -->
+        <Teleport to="body">
+            <Transition>
+                <div
+                    v-if="showReturnDialog"
+                    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                >
+                    <div
+                        class="bg-white rounded-xl shadow-xl w-full max-w-7xl max-h-[90vh] flex flex-col overflow-hidden"
+                    >
+                        <!-- Header -->
+                        <div
+                            class="px-6 py-4 border-b border-gray-200 flex items-center justify-between"
+                        >
+                            <div>
+                                <h2 class="text-lg font-bold text-gray-800">
+                                    Return Orders
+                                </h2>
+
+                                <p class="text-sm text-gray-500 mt-1">
+                                    Process returned orders and update
+                                    inventory.
+                                </p>
+                            </div>
+
+                            <button
+                                @click="closeReturnDialog"
+                                :disabled="returning || returnScanning"
+                                class="text-gray-500 hover:text-red-600 text-2xl disabled:opacity-50"
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        <!-- Body -->
+                        <div
+                            class="flex-1 min-h-0 overflow-y-auto p-6 space-y-5"
+                        >
+                            <!-- Return Notice -->
+                            <div
+                                class="bg-yellow-50 border border-yellow-200 rounded-lg p-4"
+                            >
+                                <h3
+                                    class="text-sm font-semibold text-yellow-800"
+                                >
+                                    Return Notice
+                                </h3>
+
+                                <p class="text-sm text-yellow-700 mt-1">
+                                    Only orders with In transit, Awaiting Return
+                                    or Return Received status can be returned.
+                                    Every order must have a return reason.
+                                    Ensure products have been physically
+                                    received before processing the return.
+                                </p>
+                            </div>
+
+                            <!-- Status Transition -->
+                            <div class="flex flex-wrap items-center gap-3">
+                                <span
+                                    v-for="status in eligibleReturnStatuses"
+                                    :key="status"
+                                    class="px-3 py-2 bg-blue-100 text-blue-700 rounded-lg text-sm font-semibold"
+                                >
+                                    {{ status }}
+                                </span>
+
+                                <span class="text-gray-500">&rarr;</span>
+
+                                <span
+                                    class="px-4 py-2 bg-red-100 text-red-700 rounded-lg text-sm font-semibold"
+                                >
+                                    Returned
+                                </span>
+                            </div>
+
+                            <!-- Scan Mode -->
+                            <div class="flex flex-wrap gap-2">
+                                <button
+                                    v-for="mode in [
+                                        {
+                                            value: 'one',
+                                            label: 'Scan One by One',
+                                        },
+                                        {
+                                            value: 'bulk',
+                                            label: 'Bulk Input',
+                                        },
+                                    ]"
+                                    :key="mode.value"
+                                    @click="returnScanMode = mode.value"
+                                    :disabled="returnScanning || returning"
+                                    :class="[
+                                        'px-4 py-1.5 rounded-full text-sm font-medium border',
+                                        returnScanMode === mode.value
+                                            ? 'bg-red-100 border-red-400 text-red-700'
+                                            : 'bg-white border-gray-300 text-gray-600',
+                                    ]"
+                                >
+                                    {{ mode.label }}
+                                </button>
+                            </div>
+
+                            <!-- Search Orders -->
+                            <div>
+                                <label
+                                    class="block text-sm font-semibold text-red-600 mb-2"
+                                >
+                                    SEARCH ORDERS BY TRACKING NUMBER
+                                </label>
+
+                                <!-- Individual Scanning -->
+                                <div
+                                    v-if="returnScanMode === 'one'"
+                                    class="flex gap-2"
+                                >
+                                    <input
+                                        v-model="returnScanInput"
+                                        @keyup.enter="scanReturnOrder"
+                                        :disabled="returnScanning || returning"
+                                        type="text"
+                                        placeholder="Scan or enter tracking number..."
+                                        class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                                    />
+
+                                    <button
+                                        @click="scanReturnOrder"
+                                        :disabled="returnScanning || returning"
+                                        class="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg disabled:opacity-50"
+                                    >
+                                        {{
+                                            returnScanning
+                                                ? "Scanning..."
+                                                : "Add"
+                                        }}
+                                    </button>
+                                </div>
+
+                                <!-- Bulk Scanning -->
+                                <div v-else>
+                                    <textarea
+                                        v-model="returnBulkInput"
+                                        :disabled="returnScanning || returning"
+                                        rows="4"
+                                        placeholder="Enter tracking numbers separated by commas or new lines..."
+                                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none"
+                                    ></textarea>
+
+                                    <button
+                                        @click="processReturnBulkInput"
+                                        :disabled="returnScanning || returning"
+                                        class="mt-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm disabled:opacity-50"
+                                    >
+                                        {{
+                                            returnScanning
+                                                ? "Processing..."
+                                                : "Process"
+                                        }}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Common Return Notes -->
+                            <div
+                                class="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3"
+                            >
+                                <h3 class="text-sm font-semibold text-gray-700">
+                                    COMMON RETURN DETAILS (OPTIONAL)
+                                </h3>
+
+                                <textarea
+                                    v-model="commonReturnNotes"
+                                    :disabled="returning || returnScanning"
+                                    rows="2"
+                                    maxlength="1000"
+                                    placeholder="Enter a common return reason for all selected orders..."
+                                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none"
+                                ></textarea>
+
+                                <button
+                                    @click="applyCommonReturnDetails"
+                                    :disabled="
+                                        !returnOrdersList.length ||
+                                        !commonReturnNotes.trim() ||
+                                        returning ||
+                                        returnScanning
+                                    "
+                                    class="px-4 py-2 bg-gray-700 hover:bg-gray-800 text-white rounded-lg text-sm disabled:opacity-50"
+                                >
+                                    Apply to All Orders
+                                </button>
+                            </div>
+
+                            <!-- Summary -->
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div
+                                    class="bg-blue-50 border border-blue-200 rounded-lg p-3"
+                                >
+                                    <p
+                                        class="text-xs font-semibold text-blue-600"
+                                    >
+                                        SELECTED ORDERS
+                                    </p>
+
+                                    <p class="text-xl font-bold text-blue-800">
+                                        {{ returnOrdersList.length }}
+                                    </p>
+                                </div>
+
+                                <div
+                                    class="bg-green-50 border border-green-200 rounded-lg p-3"
+                                >
+                                    <p
+                                        class="text-xs font-semibold text-green-600"
+                                    >
+                                        READY TO RETURN
+                                    </p>
+
+                                    <p class="text-xl font-bold text-green-800">
+                                        {{
+                                            returnOrdersList.length -
+                                            missingReturnNotes
+                                        }}
+                                    </p>
+                                </div>
+
+                                <div
+                                    class="bg-red-50 border border-red-200 rounded-lg p-3"
+                                >
+                                    <p
+                                        class="text-xs font-semibold text-red-600"
+                                    >
+                                        MISSING RETURN NOTES
+                                    </p>
+
+                                    <p class="text-xl font-bold text-red-800">
+                                        {{ missingReturnNotes }}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Orders Table -->
+                            <div
+                                class="border border-gray-200 rounded-lg overflow-x-auto"
+                            >
+                                <table class="w-full min-w-[1200px]">
+                                    <thead class="bg-blue-600 text-white">
+                                        <tr>
+                                            <th
+                                                v-for="heading in [
+                                                    'ORDER NO',
+                                                    'SELLER',
+                                                    'CUSTOMER',
+                                                    'DELIVERY AGENT',
+                                                    'CURRENT STATUS',
+                                                    'TOTAL PRICE',
+                                                    'RETURN NOTES *',
+                                                    'ACTIONS',
+                                                ]"
+                                                :key="heading"
+                                                class="px-3 py-3 text-left text-xs font-semibold"
+                                            >
+                                                {{ heading }}
+                                            </th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        <!-- Empty State -->
+                                        <tr v-if="!returnOrdersList.length">
+                                            <td
+                                                colspan="8"
+                                                class="px-4 py-8 text-center text-gray-400 text-sm"
+                                            >
+                                                No orders selected for return
+                                            </td>
+                                        </tr>
+
+                                        <!-- Selected Orders -->
+                                        <tr
+                                            v-for="(
+                                                order, index
+                                            ) in returnOrdersList"
+                                            :key="order.id"
+                                            class="border-t border-gray-100 hover:bg-gray-50"
+                                        >
+                                            <!-- Order Number -->
+                                            <td
+                                                class="px-3 py-2 text-sm font-mono"
+                                            >
+                                                {{ order.order_no }}
+
+                                                <div
+                                                    class="text-xs text-gray-500"
+                                                >
+                                                    {{
+                                                        order.tracking_no || ""
+                                                    }}
+                                                </div>
+                                            </td>
+
+                                            <!-- Seller -->
+                                            <td class="px-3 py-2 text-sm">
+                                                {{
+                                                    order.vendor?.name || "N/A"
+                                                }}
+                                            </td>
+
+                                            <!-- Customer -->
+                                            <td class="px-3 py-2 text-sm">
+                                                {{
+                                                    order.customer?.full_name ||
+                                                    "N/A"
+                                                }}
+
+                                                <div
+                                                    class="text-xs text-gray-500"
+                                                >
+                                                    {{ order.customer?.phone }}
+                                                </div>
+                                            </td>
+
+                                            <!-- Latest Delivery Agent -->
+                                            <td class="px-3 py-2 text-sm">
+                                                {{
+                                                    getLatestDeliveryAgent(
+                                                        order,
+                                                    )?.name || "Unassigned"
+                                                }}
+
+                                                <div
+                                                    class="text-xs text-gray-500"
+                                                >
+                                                    {{
+                                                        getLatestDeliveryAgent(
+                                                            order,
+                                                        )?.phone_number
+                                                    }}
+                                                </div>
+                                            </td>
+
+                                            <!-- Current Status -->
+                                            <td class="px-3 py-2">
+                                                <span
+                                                    :class="[
+                                                        'px-2 py-1 rounded text-xs whitespace-nowrap',
+                                                        canReturnOrder(order)
+                                                            ? 'bg-blue-100 text-blue-700'
+                                                            : 'bg-red-100 text-red-700',
+                                                    ]"
+                                                >
+                                                    {{
+                                                        getReturnOrderStatus(
+                                                            order,
+                                                        )
+                                                    }}
+                                                </span>
+                                            </td>
+
+                                            <!-- Total Price -->
+                                            <td
+                                                class="px-3 py-2 text-sm whitespace-nowrap"
+                                            >
+                                                {{ order.currency || "KSH" }}
+                                                {{ order.total_price }}
+                                            </td>
+
+                                            <!-- Return Notes -->
+                                            <td class="px-3 py-2 min-w-[300px]">
+                                                <textarea
+                                                    v-model="order.status_notes"
+                                                    :disabled="
+                                                        returning ||
+                                                        returnScanning
+                                                    "
+                                                    rows="2"
+                                                    maxlength="1000"
+                                                    placeholder="Explain why the order is being returned..."
+                                                    :class="[
+                                                        'w-full border rounded-lg px-3 py-2 text-sm resize-none',
+                                                        !order.status_notes?.trim()
+                                                            ? 'border-red-300 bg-red-50'
+                                                            : 'border-gray-300 bg-white',
+                                                    ]"
+                                                ></textarea>
+                                            </td>
+
+                                            <!-- Remove Order -->
+                                            <td class="px-3 py-2">
+                                                <button
+                                                    @click="
+                                                        removeReturnOrder(index)
+                                                    "
+                                                    :disabled="
+                                                        returning ||
+                                                        returnScanning
+                                                    "
+                                                    class="px-2 py-1 text-red-600 hover:bg-red-50 rounded text-sm"
+                                                >
+                                                    Remove
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Errors -->
+                            <div
+                                v-if="returnScanError"
+                                class="text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-4 py-3 whitespace-pre-line"
+                            >
+                                {{ returnScanError }}
+                            </div>
+
+                            <!-- Inventory Notice -->
+                            <div
+                                class="bg-blue-50 border border-blue-200 rounded-lg p-4"
+                            >
+                                <h3 class="text-sm font-semibold text-blue-800">
+                                    Inventory Adjustments
+                                </h3>
+
+                                <ul
+                                    class="mt-2 text-sm text-blue-700 list-disc pl-5 space-y-1"
+                                >
+                                    <li>
+                                        Inventory adjustments are handled
+                                        automatically by the system.
+                                    </li>
+
+                                    <li>
+                                        Stock adjustments depend on the previous
+                                        order status.
+                                    </li>
+
+                                    <li>
+                                        Products must be physically received
+                                        before processing a return.
+                                    </li>
+
+                                    <li>
+                                        Non-warehousing merchants do not require
+                                        inventory adjustments.
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <!-- Final Confirmation Notice -->
+                            <div
+                                class="bg-red-50 border border-red-200 rounded-lg p-4"
+                            >
+                                <h3 class="text-sm font-semibold text-red-800">
+                                    Important
+                                </h3>
+
+                                <p class="text-sm text-red-700 mt-1">
+                                    All successfully processed orders will be
+                                    moved to Returned status. Verify the orders
+                                    and their physical products before
+                                    proceeding.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Footer -->
+                        <div
+                            class="px-6 py-4 border-t border-gray-200 flex justify-end gap-3"
+                        >
+                            <button
+                                @click="closeReturnDialog"
+                                :disabled="returning || returnScanning"
+                                class="px-6 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm rounded-lg disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                @click="returnOrders"
+                                :disabled="
+                                    !returnOrdersList.length ||
+                                    missingReturnNotes > 0 ||
+                                    returnScanning ||
+                                    returning
+                                "
+                                class="px-6 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg flex items-center gap-2"
+                            >
+                                <span
+                                    v-if="returning"
+                                    class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"
+                                ></span>
+
+                                {{
+                                    returning
+                                        ? "Returning Orders..."
+                                        : `Return Orders (${returnOrdersList.length})`
+                                }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </Transition>
+        </Teleport>
     </AppLayout>
 </template>
 
@@ -1200,6 +2361,537 @@ const courrierOptions = ref([]);
 const pagination = ref({ from: 1, to: 25, total: 0 });
 
 // new codeds
+
+// ======================================================
+// BULK RETURN ORDERS
+// ======================================================
+
+// Dialog state
+const showReturnDialog = ref(false);
+const returning = ref(false);
+const returnScanning = ref(false);
+
+// Scanning state
+const returnScanMode = ref("one");
+const returnScanInput = ref("");
+const returnBulkInput = ref("");
+const returnScanError = ref("");
+
+// Selected orders
+const returnOrdersList = ref([]);
+
+// Common return details
+const commonReturnNotes = ref("");
+
+// Maximum orders per request
+const maxReturnOrders = 100;
+
+// ======================================================
+// CHECK IF ORDER CAN BE RETURNED
+// ======================================================
+
+// ======================================================
+// ELIGIBLE RETURN STATUSES
+// ======================================================
+
+const eligibleReturnStatuses = [
+    "awaiting return",
+    "return received",
+    "in transit",
+];
+
+// ======================================================
+// GET CURRENT ORDER STATUS
+// ======================================================
+
+const getReturnOrderStatus = (order) => {
+    return order?.latest_status?.name || "Unknown";
+};
+
+// ======================================================
+// CHECK IF ORDER CAN BE RETURNED
+// ======================================================
+
+const canReturnOrder = (order) => {
+    const currentStatus = getReturnOrderStatus(order).trim().toLowerCase();
+
+    return eligibleReturnStatuses.includes(currentStatus);
+};
+
+// ======================================================
+// COMPUTED VALIDATIONS
+// ======================================================
+
+const missingReturnNotes = computed(() => {
+    return returnOrdersList.value.filter((order) => !order.status_notes?.trim())
+        .length;
+});
+
+const invalidReturnOrders = computed(() => {
+    return returnOrdersList.value.filter((order) => !canReturnOrder(order));
+});
+
+const readyReturnOrders = computed(() => {
+    return returnOrdersList.value.filter(
+        (order) => canReturnOrder(order) && order.status_notes?.trim(),
+    ).length;
+});
+
+// ======================================================
+// RESET RETURN DIALOG
+// ======================================================
+
+const resetReturnDialog = () => {
+    returnScanMode.value = "one";
+    returnScanInput.value = "";
+    returnBulkInput.value = "";
+    returnScanError.value = "";
+    commonReturnNotes.value = "";
+    returnOrdersList.value = [];
+};
+
+// ======================================================
+// OPEN RETURN DIALOG
+// ======================================================
+
+const openReturnDialog = () => {
+    if (returning.value || returnScanning.value) return;
+
+    resetReturnDialog();
+
+    showReturnDialog.value = true;
+};
+
+// ======================================================
+// CLOSE RETURN DIALOG
+// ======================================================
+
+const closeReturnDialog = () => {
+    if (returning.value || returnScanning.value) return;
+
+    showReturnDialog.value = false;
+
+    resetReturnDialog();
+};
+
+// ======================================================
+// FETCH ORDER BY TRACKING NUMBER
+// ======================================================
+
+const fetchReturnOrder = async (trackingNumber) => {
+    const { data } = await axios.get("/api/v1/orders/bulk-return/search", {
+        params: {
+            tracking_no: trackingNumber.trim(),
+        },
+    });
+
+    if (!data.success || !data.data?.id) {
+        throw new Error(data.message || "Unable to retrieve order.");
+    }
+
+    return data.data;
+};
+
+// ======================================================
+// ADD ORDER TO RETURN LIST
+// ======================================================
+
+const addReturnOrder = (order) => {
+    if (!order?.id) {
+        returnScanError.value = "Invalid order.";
+
+        return false;
+    }
+
+    // Check eligible status
+    if (!canReturnOrder(order)) {
+        returnScanError.value =
+            `Order ${order.order_no} cannot be returned. ` +
+            `Current status: ${getReturnOrderStatus(order)}.`;
+
+        return false;
+    }
+
+    // Prevent duplicate orders
+    const exists = returnOrdersList.value.some(
+        (item) => String(item.id) === String(order.id),
+    );
+
+    if (exists) {
+        returnScanError.value = `Order ${order.order_no} is already selected.`;
+
+        return false;
+    }
+
+    // Check maximum allowed orders
+    if (returnOrdersList.value.length >= maxReturnOrders) {
+        returnScanError.value =
+            `A maximum of ${maxReturnOrders} orders ` +
+            "can be returned at once.";
+
+        return false;
+    }
+
+    // Add order
+    returnOrdersList.value.push({
+        ...order,
+        status_notes: commonReturnNotes.value.trim(),
+    });
+
+    return true;
+};
+
+// ======================================================
+// SCAN INDIVIDUAL ORDER
+// ======================================================
+
+const scanReturnOrder = async () => {
+    if (returnScanning.value || returning.value) return;
+
+    returnScanError.value = "";
+
+    const trackingNumber = returnScanInput.value.trim();
+
+    if (!trackingNumber) {
+        returnScanError.value = "Please enter or scan a tracking number.";
+
+        return;
+    }
+
+    if (returnOrdersList.value.length >= maxReturnOrders) {
+        returnScanError.value = `Maximum of ${maxReturnOrders} orders reached.`;
+
+        return;
+    }
+
+    returnScanning.value = true;
+
+    try {
+        const order = await fetchReturnOrder(trackingNumber);
+
+        const added = addReturnOrder(order);
+
+        if (added) {
+            returnScanInput.value = "";
+        }
+    } catch (error) {
+        returnScanError.value =
+            error.response?.data?.message ||
+            error.message ||
+            `Unable to find order ${trackingNumber}.`;
+    } finally {
+        returnScanning.value = false;
+    }
+};
+
+// ======================================================
+// PROCESS BULK TRACKING NUMBERS
+// ======================================================
+
+const processReturnBulkInput = async () => {
+    if (returnScanning.value || returning.value) return;
+
+    returnScanError.value = "";
+
+    const trackingNumbers = [
+        ...new Set(
+            returnBulkInput.value
+                .split(/[\s,;]+/)
+                .map((number) => number.trim())
+                .filter(Boolean),
+        ),
+    ];
+
+    if (!trackingNumbers.length) {
+        returnScanError.value = "Please enter at least one tracking number.";
+
+        return;
+    }
+
+    if (returnOrdersList.value.length >= maxReturnOrders) {
+        returnScanError.value = `Maximum of ${maxReturnOrders} orders reached.`;
+
+        return;
+    }
+
+    returnScanning.value = true;
+
+    const errors = [];
+    const failedTrackingNumbers = [];
+
+    let addedCount = 0;
+
+    try {
+        for (const trackingNumber of trackingNumbers) {
+            // Prevent exceeding maximum batch size
+            if (returnOrdersList.value.length >= maxReturnOrders) {
+                errors.push(`${trackingNumber}: Maximum order limit reached.`);
+
+                failedTrackingNumbers.push(trackingNumber);
+
+                continue;
+            }
+
+            try {
+                const order = await fetchReturnOrder(trackingNumber);
+
+                returnScanError.value = "";
+
+                const added = addReturnOrder(order);
+
+                if (added) {
+                    addedCount++;
+                } else {
+                    errors.push(`${trackingNumber}: ${returnScanError.value}`);
+
+                    failedTrackingNumbers.push(trackingNumber);
+                }
+            } catch (error) {
+                errors.push(
+                    `${trackingNumber}: ${
+                        error.response?.data?.message ||
+                        error.message ||
+                        "Order not found."
+                    }`,
+                );
+
+                failedTrackingNumbers.push(trackingNumber);
+            }
+        }
+
+        // Retain failed tracking numbers for review
+        returnBulkInput.value = failedTrackingNumbers.join("\n");
+
+        returnScanError.value = errors.join("\n");
+
+        if (addedCount > 0) {
+            notify.success(`${addedCount} order(s) added successfully.`);
+        }
+    } finally {
+        returnScanning.value = false;
+    }
+};
+
+// ======================================================
+// APPLY COMMON RETURN DETAILS
+// ======================================================
+
+const applyCommonReturnDetails = () => {
+    if (returning.value || returnScanning.value) return;
+
+    const notes = commonReturnNotes.value.trim();
+
+    if (!notes) {
+        returnScanError.value = "Please enter common return notes.";
+
+        return;
+    }
+
+    if (notes.length > 1000) {
+        returnScanError.value = "Return notes cannot exceed 1000 characters.";
+
+        return;
+    }
+
+    if (!returnOrdersList.value.length) {
+        returnScanError.value = "Please select at least one order.";
+
+        return;
+    }
+
+    returnOrdersList.value.forEach((order) => {
+        order.status_notes = notes;
+    });
+
+    returnScanError.value = "";
+
+    notify.success(
+        `Return notes applied to ${returnOrdersList.value.length} order(s).`,
+    );
+};
+
+// ======================================================
+// REMOVE ORDER FROM RETURN LIST
+// ======================================================
+
+const removeReturnOrder = (index) => {
+    if (returning.value || returnScanning.value) return;
+
+    returnOrdersList.value.splice(index, 1);
+
+    returnScanError.value = "";
+};
+
+// ======================================================
+// SUBMIT BULK RETURN ORDERS
+// ======================================================
+
+const returnOrders = async () => {
+    if (returning.value || returnScanning.value) return;
+
+    returnScanError.value = "";
+
+    // Validate selected orders
+    if (!returnOrdersList.value.length) {
+        returnScanError.value = "Please select at least one order.";
+
+        return;
+    }
+
+    // Validate maximum batch size
+    if (returnOrdersList.value.length > maxReturnOrders) {
+        returnScanError.value =
+            `A maximum of ${maxReturnOrders} orders ` +
+            "can be returned at once.";
+
+        return;
+    }
+
+    // Validate mandatory return notes
+    if (missingReturnNotes.value > 0) {
+        returnScanError.value =
+            `Please provide return notes for all orders. ` +
+            `${missingReturnNotes.value} order(s) are missing notes.`;
+
+        return;
+    }
+
+    // Validate notes length
+    const excessiveNotes = returnOrdersList.value.some(
+        (order) => order.status_notes.trim().length > 1000,
+    );
+
+    if (excessiveNotes) {
+        returnScanError.value = "Return notes cannot exceed 1000 characters.";
+
+        return;
+    }
+
+    // Validate eligible statuses
+    if (invalidReturnOrders.value.length > 0) {
+        returnScanError.value =
+            "Only In transit, Awaiting Return and " +
+            "Return Received orders can be returned.";
+
+        return;
+    }
+
+    // Confirm operation
+    const confirmed = window.confirm(
+        `Are you sure you want to return ` +
+            `${returnOrdersList.value.length} order(s)?\n\n` +
+            `Confirm that all products have been physically received.\n\n` +
+            `The system will automatically process applicable inventory adjustments.`,
+    );
+
+    if (!confirmed) return;
+
+    returning.value = true;
+
+    let shouldClose = false;
+    let successMessage = "";
+    let errorMessage = "";
+
+    try {
+        const payload = {
+            orders: returnOrdersList.value.map((order) => ({
+                order_id: order.id,
+                status_notes: order.status_notes.trim(),
+            })),
+        };
+
+        const { data } = await axios.post(
+            "/api/v1/orders/bulk-return",
+            payload,
+        );
+
+        const successfulOrders = data.successful_orders ?? [];
+
+        const failedOrders = data.failed_orders ?? [];
+
+        const successCount = Number(data.count ?? successfulOrders.length);
+
+        // Get successfully returned order IDs
+        const successfulIds = new Set(
+            successfulOrders.map((order) => String(order.order_id)),
+        );
+
+        // Remove successfully processed orders
+        returnOrdersList.value = returnOrdersList.value.filter(
+            (order) => !successfulIds.has(String(order.id)),
+        );
+
+        // Handle successful returns
+        if (successCount > 0) {
+            successMessage = `${successCount} order(s) returned successfully.`;
+
+            // Refresh parent orders list
+            emit("order-saved");
+        }
+
+        // Handle failed orders
+        if (failedOrders.length > 0) {
+            errorMessage = failedOrders
+                .map((order) => {
+                    const selectedOrder = returnOrdersList.value.find(
+                        (item) => String(item.id) === String(order.order_id),
+                    );
+
+                    return `${
+                        selectedOrder?.order_no || order.order_id
+                    }: ${order.message}`;
+                })
+                .join("\n");
+
+            returnScanError.value = errorMessage;
+        }
+
+        // Close only when all orders are processed
+        shouldClose =
+            successCount > 0 &&
+            returnOrdersList.value.length === 0 &&
+            failedOrders.length === 0;
+    } catch (error) {
+        const data = error.response?.data;
+
+        if (data?.failed_orders?.length) {
+            errorMessage = data.failed_orders
+                .map((order) => {
+                    const selectedOrder = returnOrdersList.value.find(
+                        (item) => String(item.id) === String(order.order_id),
+                    );
+
+                    return `${
+                        selectedOrder?.order_no || order.order_id
+                    }: ${order.message}`;
+                })
+                .join("\n");
+        } else if (data?.errors) {
+            errorMessage = Object.values(data.errors).flat().join("\n");
+        } else {
+            errorMessage =
+                data?.message || "Unable to return orders. Please try again.";
+        }
+
+        returnScanError.value = errorMessage;
+
+        console.error("Bulk return error:", error);
+    } finally {
+        returning.value = false;
+
+        if (shouldClose) {
+            closeReturnDialog();
+        }
+
+        if (successMessage) {
+            notify.success(successMessage);
+        }
+
+        if (errorMessage) {
+            notify.error(errorMessage);
+        }
+    }
+};
 
 const showReverseDialog = ref(false);
 const reverseScanMode = ref("one");
@@ -1279,6 +2971,7 @@ const addReverseOrder = async (trackingNumber) => {
 
     if (exists) {
         throw new Error(`${trackingNumber}: Order already added.`);
+        // notify.error(`${trackingNumber}: Order already added.`);
     }
 
     reverseOrdersList.value.push({
@@ -1374,20 +3067,18 @@ const removeReverseOrder = (index) => {
     reverseOrdersList.value.splice(index, 1);
 };
 
-// Submit reversal
 const reverseOrders = async () => {
     if (reversing.value || reverseScanning.value) return;
 
     reverseScanError.value = "";
 
     if (!reverseOrdersList.value.length) {
-        reverseScanError.value = "Please select at least one order.";
+        notify.warn("Please select at least one order.");
         return;
     }
 
     if (missingReverseNotes.value > 0) {
-        reverseScanError.value =
-            "Please provide a reversal reason for every order.";
+        notify.warn("Please provide a reversal reason for every order.");
         return;
     }
 
@@ -1396,7 +3087,7 @@ const reverseOrders = async () => {
     );
 
     if (invalidOrders.length) {
-        reverseScanError.value = "Only delivered orders can be reversed.";
+        notify.error("Only delivered orders can be reversed.");
         return;
     }
 
@@ -1407,6 +3098,8 @@ const reverseOrders = async () => {
     if (!confirmed) return;
 
     reversing.value = true;
+
+    let shouldClose = false;
 
     try {
         const payload = {
@@ -1421,41 +3114,450 @@ const reverseOrders = async () => {
             payload,
         );
 
-        // Remove successfully reversed orders only
-        const successfulIds = new Set(
-            (data.successful_orders || []).map(String),
-        );
+        if (data.success) {
+            notify.success(
+                data.message || `${data.count} order(s) reversed successfully.`,
+            );
 
-        reverseOrdersList.value = reverseOrdersList.value.filter(
-            (order) => !successfulIds.has(String(order.id)),
-        );
+            if (Number(data.count) === payload.orders.length) {
+                reverseOrdersList.value = [];
+                shouldClose = true;
+            } else {
+                reverseScanError.value =
+                    "Not all orders were reversed. Verify their current statuses before retrying.";
 
-        // Display failed orders and reasons
-        reverseScanError.value = (data.failed_orders || [])
-            .map((order) => `${order.order_id}: ${order.message}`)
-            .join("\n");
+                notify.warn(reverseScanError.value);
+            }
+        } else {
+            reverseScanError.value =
+                data.message || "Failed to reverse orders.";
 
-        if (successfulIds.size > 0) {
-            // Replace with your existing notification mechanism
-            // alert(`${successfulIds.size} order(s) reversed successfully.`);
-
-            notifty.success(
-                `${successfulIds.size} order(s) reversed successfully.`,
-            )
-``
+            notify.error(reverseScanError.value);
         }
-
-        // Refresh your main orders table here
-        // refreshOrders();
     } catch (error) {
         reverseScanError.value =
             error.response?.data?.message ||
             "An error occurred while reversing orders.";
+
+        notify.error(reverseScanError.value);
     } finally {
         reversing.value = false;
 
-        if (reverseOrdersList.value.length === 0) {
+        if (shouldClose) {
             closeReverseDialog();
+        }
+    }
+};
+
+const showUndispatchDialog = ref(false);
+const undispatching = ref(false);
+const undispatchScanning = ref(false);
+
+const undispatchScanMode = ref("one");
+const undispatchScanInput = ref("");
+const undispatchBulkInput = ref("");
+const undispatchScanError = ref("");
+
+const undispatchOrdersList = ref([]);
+
+const commonUndispatchReason = ref("");
+const commonUndispatchNotes = ref("");
+const commonRecallDate = ref("");
+const commonDeliveryDate = ref("");
+
+const today = computed(() => {
+    const date = new Date();
+
+    return [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+});
+
+const eligibleUndispatchStatuses = [
+    "Awaiting Dispatch",
+    "Dispatched",
+    "In transit",
+];
+
+const undispatchReasons = [
+    "Customer travelled",
+    "Customer unreachable",
+    "Customer cancelled",
+    "Customer will call back",
+    "Customer unavailable",
+    "Incorrect delivery location",
+    "Delivery postponed",
+    "Incorrect dispatch",
+    "Operational challenges",
+    "Other",
+];
+
+const getUndispatchOrderStatus = (order) => {
+    return (
+        order.latest_status?.status?.name ||
+        order.latest_status?.name ||
+        "Unknown"
+    );
+};
+
+const isEligibleForUndispatch = (order) => {
+    return eligibleUndispatchStatuses.some(
+        (status) =>
+            status.toLowerCase() ===
+            getUndispatchOrderStatus(order).trim().toLowerCase(),
+    );
+};
+
+const getLatestDeliveryAgent = (order) => {
+    const assignments = (order.assignments || [])
+        .filter(
+            (assignment) =>
+                assignment.role === "Delivery Agent" &&
+                ["assigned", "active"].includes(
+                    assignment.status?.toLowerCase(),
+                ) &&
+                !assignment.deleted_at,
+        )
+        .sort((a, b) => {
+            return (
+                new Date(b.created_at) - new Date(a.created_at) || b.id - a.id
+            );
+        });
+
+    return assignments[0]?.user || order.rider || null;
+};
+
+const missingUndispatchDetails = computed(() => {
+    return undispatchOrdersList.value.filter(
+        (order) => !order.undispatch_reason || !order.status_notes?.trim(),
+    ).length;
+});
+
+const openUndispatchDialog = () => {
+    showUndispatchDialog.value = true;
+};
+
+const closeUndispatchDialog = () => {
+    if (undispatching.value || undispatchScanning.value) return;
+
+    showUndispatchDialog.value = false;
+
+    undispatchOrdersList.value = [];
+    undispatchScanInput.value = "";
+    undispatchBulkInput.value = "";
+    undispatchScanError.value = "";
+    undispatchScanMode.value = "one";
+
+    commonUndispatchReason.value = "";
+    commonUndispatchNotes.value = "";
+    commonRecallDate.value = "";
+    commonDeliveryDate.value = "";
+};
+
+const addUndispatchOrder = (order) => {
+    if (!order?.id) {
+        throw new Error("Order not found.");
+    }
+
+    if (!isEligibleForUndispatch(order)) {
+        throw new Error(
+            `Order ${order.order_no} cannot be undispatched. ` +
+                `Current status: ${getUndispatchOrderStatus(order)}.`,
+        );
+    }
+
+    const alreadyAdded = undispatchOrdersList.value.some(
+        (item) => String(item.id) === String(order.id),
+    );
+
+    if (alreadyAdded) {
+        throw new Error(`Order ${order.order_no} has already been added.`);
+    }
+
+    undispatchOrdersList.value.push({
+        ...order,
+
+        undispatch_reason: commonUndispatchReason.value || "",
+        status_notes: commonUndispatchNotes.value || "",
+
+        // Separate editable fields to preserve existing order dates
+        new_recall_date: commonRecallDate.value || "",
+        new_delivery_date: commonDeliveryDate.value || "",
+    });
+};
+
+const fetchUndispatchOrder = async (tracking) => {
+    const trackingNumber = tracking.trim();
+
+    if (!trackingNumber) {
+        throw new Error("Please enter a tracking number.");
+    }
+
+    const { data } = await axios.get(
+        `/api/v1/orders/undispatch/${encodeURIComponent(trackingNumber)}`,
+    );
+
+    if (!data.success || !data.data) {
+        throw new Error(data.message || `Order ${trackingNumber} not found.`);
+    }
+
+    return data.data;
+};
+const scanUndispatchOrder = async () => {
+    if (undispatchScanning.value || undispatching.value) return;
+
+    const tracking = undispatchScanInput.value.trim();
+
+    if (!tracking) return;
+
+    undispatchScanError.value = "";
+    undispatchScanning.value = true;
+
+    try {
+        const order = await fetchUndispatchOrder(tracking);
+
+        addUndispatchOrder(order);
+
+        undispatchScanInput.value = "";
+    } catch (error) {
+        undispatchScanError.value =
+            error.response?.data?.message ||
+            error.message ||
+            "Failed to find order.";
+
+        notify.error(undispatchScanError.value);
+    } finally {
+        undispatchScanning.value = false;
+    }
+};
+
+const processUndispatchBulkInput = async () => {
+    if (undispatchScanning.value || undispatching.value) return;
+
+    const trackingNumbers = [
+        ...new Set(
+            undispatchBulkInput.value
+                .split(/[,\n\r]+/)
+                .map((value) => value.trim())
+                .filter(Boolean),
+        ),
+    ];
+
+    if (!trackingNumbers.length) {
+        notify.warn("Please enter tracking numbers.");
+        return;
+    }
+
+    undispatchScanning.value = true;
+    undispatchScanError.value = "";
+
+    const errors = [];
+    const failedTrackingNumbers = [];
+    let addedCount = 0;
+
+    try {
+        for (const tracking of trackingNumbers) {
+            try {
+                const order = await fetchUndispatchOrder(tracking);
+
+                addUndispatchOrder(order);
+
+                addedCount++;
+            } catch (error) {
+                failedTrackingNumbers.push(tracking);
+
+                errors.push(
+                    `${tracking}: ${
+                        error.response?.data?.message ||
+                        error.message ||
+                        "Failed to add order."
+                    }`,
+                );
+            }
+        }
+
+        undispatchBulkInput.value = failedTrackingNumbers.join("\n");
+
+        if (addedCount > 0) {
+            notify.success(`${addedCount} order(s) added.`);
+        }
+
+        if (errors.length > 0) {
+            undispatchScanError.value = errors.join("\n");
+
+            notify.warn(`${errors.length} order(s) could not be added.`);
+        }
+    } finally {
+        undispatchScanning.value = false;
+    }
+};
+
+const applyCommonUndispatchDetails = () => {
+    if (undispatching.value || undispatchScanning.value) return;
+
+    undispatchOrdersList.value.forEach((order) => {
+        if (commonUndispatchReason.value) {
+            order.undispatch_reason = commonUndispatchReason.value;
+        }
+
+        if (commonUndispatchNotes.value.trim()) {
+            order.status_notes = commonUndispatchNotes.value.trim();
+        }
+
+        if (commonRecallDate.value) {
+            order.new_recall_date = commonRecallDate.value;
+        }
+
+        if (commonDeliveryDate.value) {
+            order.new_delivery_date = commonDeliveryDate.value;
+        }
+    });
+};
+
+const removeUndispatchOrder = (index) => {
+    if (undispatching.value || undispatchScanning.value) return;
+
+    undispatchOrdersList.value.splice(index, 1);
+};
+
+const undispatchOrders = async () => {
+    if (undispatching.value || undispatchScanning.value) return;
+
+    undispatchScanError.value = "";
+
+    if (!undispatchOrdersList.value.length) {
+        notify.warn("Please select at least one order.");
+        return;
+    }
+
+    if (missingUndispatchDetails.value > 0) {
+        undispatchScanError.value =
+            "Every order must have an undispatch reason and status notes.";
+
+        notify.warn(undispatchScanError.value);
+        return;
+    }
+
+    const invalidOrders = undispatchOrdersList.value.filter(
+        (order) => !isEligibleForUndispatch(order),
+    );
+
+    if (invalidOrders.length > 0) {
+        undispatchScanError.value =
+            "Some selected orders are not eligible for undispatch.";
+
+        notify.error(undispatchScanError.value);
+        return;
+    }
+
+    const invalidDates = undispatchOrdersList.value.filter(
+        (order) =>
+            (order.new_recall_date && order.new_recall_date < today.value) ||
+            (order.new_delivery_date && order.new_delivery_date < today.value),
+    );
+
+    if (invalidDates.length > 0) {
+        undispatchScanError.value =
+            "Recall and delivery dates cannot be in the past.";
+
+        notify.warn(undispatchScanError.value);
+        return;
+    }
+
+    const confirmed = window.confirm(
+        `Are you sure you want to undispatch ${undispatchOrdersList.value.length} order(s)?`,
+    );
+
+    if (!confirmed) return;
+
+    undispatching.value = true;
+
+    let shouldClose = false;
+    let successMessage = "";
+
+    try {
+        const payload = {
+            orders: undispatchOrdersList.value.map((order) => ({
+                order_id: order.id,
+
+                reason: order.undispatch_reason,
+
+                status_notes: order.status_notes.trim(),
+
+                recall_date: order.new_recall_date || null,
+
+                delivery_date: order.new_delivery_date || null,
+            })),
+        };
+
+        const { data } = await axios.post(
+            "/api/v1/orders/bulk-undispatch",
+            payload,
+        );
+
+        const undispatchedIds = new Set((data.undispatched || []).map(String));
+
+        const failedOrders = data.failed || [];
+
+        // Remove successful orders only
+        undispatchOrdersList.value = undispatchOrdersList.value.filter(
+            (order) => !undispatchedIds.has(String(order.id)),
+        );
+
+        if (undispatchedIds.size > 0) {
+            successMessage =
+                data.message ||
+                `${undispatchedIds.size} order(s) undispatched successfully.`;
+        }
+
+        if (failedOrders.length > 0) {
+            undispatchScanError.value = failedOrders
+                .map((order) => {
+                    if (typeof order !== "object" || order === null) {
+                        return `Order ${order}: Failed to undispatch.`;
+                    }
+
+                    return `Order ${order.order_id || order.id || "Unknown"}: ${
+                        order.message || order.reason || "Failed to undispatch."
+                    }`;
+                })
+                .join("\n");
+
+            notify.error(
+                `${failedOrders.length} order(s) failed to undispatch.`,
+            );
+        } else if (undispatchOrdersList.value.length > 0) {
+            undispatchScanError.value =
+                "Some orders were not confirmed as undispatched. Verify their current statuses.";
+
+            notify.warn(undispatchScanError.value);
+        }
+
+        shouldClose =
+            data.success === true &&
+            undispatchOrdersList.value.length === 0 &&
+            failedOrders.length === 0;
+    } catch (error) {
+        console.error("Undispatch error:", error);
+
+        undispatchScanError.value =
+            error.response?.data?.message ||
+            "Failed to undispatch orders. Please try again.";
+
+        notify.error(undispatchScanError.value);
+    } finally {
+        undispatching.value = false;
+
+        if (shouldClose) {
+            closeUndispatchDialog();
+
+            // await nextTick();
+        }
+
+        if (successMessage) {
+            notify.success(successMessage);
         }
     }
 };
@@ -1481,6 +3583,8 @@ onMounted(async () => {
     } catch (e) {
         console.error("Failed to load options", e);
     }
+
+    // notify.success("Notification test");
 });
 
 // ─── Dialog controls ─────────────────────────────────────────────────────────
@@ -1524,6 +3628,7 @@ const scanOrder = async () => {
         const res = await axios.get(`/api/v1/orders/by-tracking/${tracking}`);
         const order = res.data?.data;
         if (!order) {
+            notify.error();
             scanError.value = `No order found for tracking number: ${tracking}`;
             return;
         }
@@ -1569,31 +3674,133 @@ const removeOrder = (index) => {
 };
 
 // ─── Dispatch ─────────────────────────────────────────────────────────────────
+// const dispatchOrders = async () => {
+//     if (scannedOrders.value.length === 0) return;
+//     if (!form.value.cityTo || !form.value.deliveryMan) {
+//         scanError.value =
+//             "Please fill in all required fields (City To, Delivery Man).";
+//         return;
+//     }
+
+//     dispatching.value = true;
+//     scanError.value = "";
+//     try {
+//         await axios.post("/api/v1/orders/dispatch", {
+//             order_ids: scannedOrders.value.map((o) => o.id),
+//             // city_from: form.value.cityFrom,
+//             // zone_from: form.value.zoneFrom,
+//             city_to: form.value.cityTo,
+//             zone_to: form.value.zoneTo,
+//             rider_id: form.value.deliveryMan,
+//             courrier_id: form.value.courrier || null,
+//         });
+//         closeDialog();
+//     } catch (err) {
+//         scanError.value =
+//             err.response?.data?.message ||
+//             "Failed to dispatch orders. Please try again.";
+//     } finally {
+//         dispatching.value = false;
+//     }
+// };
+
 const dispatchOrders = async () => {
-    if (scannedOrders.value.length === 0) return;
-    if (!form.value.cityTo || !form.value.deliveryMan) {
-        scanError.value =
-            "Please fill in all required fields (City To, Delivery Man).";
+    // Prevent duplicate submissions
+    if (dispatching.value) return;
+
+    scanError.value = "";
+
+    // Validate selected orders
+    if (scannedOrders.value.length === 0) {
+        notify.warn("Please select at least one order.");
         return;
     }
 
+    // Validate required fields
+    if (!form.value.cityTo || !form.value.deliveryMan) {
+        scanError.value =
+            "Please fill in all required fields (City To, Delivery Man).";
+
+        notify.warn(scanError.value);
+        return;
+    }
+
+    // Confirm dispatch
+    const confirmed = window.confirm(
+        `Are you sure you want to dispatch ${scannedOrders.value.length} order(s)?`,
+    );
+
+    if (!confirmed) return;
+
     dispatching.value = true;
-    scanError.value = "";
+
     try {
-        await axios.post("/api/v1/orders/dispatch", {
-            order_ids: scannedOrders.value.map((o) => o.id),
-            // city_from: form.value.cityFrom,
-            // zone_from: form.value.zoneFrom,
+        const payload = {
+            order_ids: scannedOrders.value.map((order) => order.id),
             city_to: form.value.cityTo,
             zone_to: form.value.zoneTo,
             rider_id: form.value.deliveryMan,
             courrier_id: form.value.courrier || null,
-        });
-        closeDialog();
-    } catch (err) {
+        };
+
+        const { data } = await axios.post("/api/v1/orders/dispatch", payload);
+
+        // Successfully dispatched order IDs
+        const dispatchedIds = new Set((data.dispatched || []).map(String));
+
+        // Failed orders
+        const failedOrders = data.failed || [];
+
+        // Remove successfully dispatched orders
+        scannedOrders.value = scannedOrders.value.filter(
+            (order) => !dispatchedIds.has(String(order.id)),
+        );
+
+        // Success notification
+        if (dispatchedIds.size > 0) {
+            notify.success(
+                data.message ||
+                    `${dispatchedIds.size} order(s) dispatched successfully.`,
+            );
+        }
+
+        // Handle failed orders
+        if (failedOrders.length > 0) {
+            scanError.value = failedOrders
+                .map((order) => {
+                    if (typeof order !== "object" || order === null) {
+                        return `Order ${order}: Failed to dispatch.`;
+                    }
+
+                    return `Order ${order.order_id || order.id || "Unknown"}: ${
+                        order.message || order.reason || "Failed to dispatch."
+                    }`;
+                })
+                .join("\n");
+
+            notify.error(`${failedOrders.length} order(s) failed to dispatch.`);
+        } else if (scannedOrders.value.length > 0) {
+            scanError.value =
+                data.message ||
+                "Some orders could not be dispatched. Verify their statuses.";
+
+            notify.warn(scanError.value);
+        }
+
+        // Close dialog only when all orders are dispatched
+        if (
+            scannedOrders.value.length === 0 &&
+            failedOrders.length === 0 &&
+            data.success
+        ) {
+            closeDialog();
+        }
+    } catch (error) {
         scanError.value =
-            err.response?.data?.message ||
+            error.response?.data?.message ||
             "Failed to dispatch orders. Please try again.";
+
+        notify.error(scanError.value);
     } finally {
         dispatching.value = false;
     }
